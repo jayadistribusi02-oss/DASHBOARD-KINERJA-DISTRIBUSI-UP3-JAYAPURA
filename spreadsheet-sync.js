@@ -37,42 +37,172 @@ function syncDecodeNotes(rows){const out={};for(const r of syncReadTable(rows,sy
  if(!/^202[56]-(0[1-9]|1[0-2])$/.test(r.periode)||!dataset.units.includes(r.unit)||(!meta.has(r.kode_indikator)&&!['pdkb','ito'].includes(r.kode_indikator))||(r.periode.startsWith('2025')&&r.kode_indikator!=='pdkb'))throw Error('Periode, unit, atau kode catatan tidak valid.');
  const key=[r.unit,Number(r.periode.slice(5)),r.kode_indikator,...(r.periode.startsWith('2025')?['2025']:[])].join('|');if(out[key])throw Error('Catatan duplikat.');if([r.analisa,r.evaluasi,r.mitigasi].some(v=>v.length>3000))throw Error('Catatan maksimal 3000 karakter per kolom.');out[key]={analysis:r.analisa,evaluation:r.evaluasi,mitigation:r.mitigasi};
  }return out;}
-function syncDecode(kind,rows){if(kind==='performance')return decodeRows(rows);if(['fglog','fgmonthly'].includes(kind))return fgDecode(rows,kind);if(kind==='hi')return syncDecodeHi(rows);if(kind==='history')return syncDecodeHistory(rows);if(kind==='notes')return syncDecodeNotes(rows);return decodeDetail(rows,kind)}
+// Keep original cells intact. Parse dates in Indonesian order and validate the calendar.
+function syncDate(value) {
+ const raw=String(value??'').trim();
+ if(!raw) return '';
+ let parts=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+ let year,month,day;
+ if(parts) [,year,month,day]=parts;
+ else {
+  parts=raw.match(/^(\d{1,2})[\/.\s-]+(\d{1,2}|[a-z]+)[\/.\s-]+(\d{2}|\d{4})$/i);
+  if(!parts) return raw;
+  [,day,month,year]=parts;
+  if(year.length===2) year='20'+year;
+  if(!/^\d+$/.test(month)){
+   const aliases=['jan januari january','feb februari february','mar maret march','apr april','mei may','jun juni june','jul juli july','agu agt agustus aug august','sep sept september','okt oktober oct october','nov november','des desember dec december'];
+   month=aliases.findIndex(a=>a.split(' ').includes(month.toLowerCase()))+1;
+  }
+ }
+ const iso=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+ const d=new Date(iso+'T00:00:00Z');
+ if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==iso)throw Error('Tanggal tidak valid: '+raw);
+ return iso;
+}
+function syncNormalize(kind,rows) {
+ const h=rows[0].map(v=>String(v).trim().toLowerCase());
+ const numeric={performance:['target','realisasi'],asset:detailKinds.asset.fields.slice(2),yodaily:yoDailyFields}[kind]||[];
+ return rows.map((row,i)=>{
+  if(!i)return row;
+  try {
+   return row.map((v,col)=>{
+    const field=h[col],raw=String(v??'').trim();
+    if(!raw) return '';
+    if(field==='periode'){
+     const date=syncDate(raw);
+     return /^\d{4}-\d\d-\d\d$/.test(date)?date.slice(0,7):raw;
+    }
+    if(['tanggal / blth','tanggal','tanggal_rekap','tanggal_stok'].includes(field))return syncDate(raw);
+    if(numeric.includes(field)&&/^\d{1,3}(?:\.\d{3})+,\d+$/.test(raw))return raw.replace(/\./g,'').replace(',','.');
+    return v;
+   });
+  }catch(err){throw Error('Baris '+(i+1)+' · '+err.message)}
+ });
+}
+
+function syncDecode(kind,rows){rows=syncNormalize(kind,rows);if(kind==='performance')return decodeRows(rows);if(['fglog','fgmonthly'].includes(kind))return fgDecode(rows,kind);if(kind==='hi')return syncDecodeHi(rows);if(kind==='history')return syncDecodeHistory(rows);if(kind==='notes')return syncDecodeNotes(rows);return decodeDetail(rows,kind)}
 function syncHasData(rows){return rows.slice(1).some(r=>r.some(v=>String(v??'').trim()))}
 function syncCount(kind,data){return kind==='fglog'?Object.values(data).reduce((n,r)=>n+r.length,0):Array.isArray(data)?data.length:Object.keys(data).length}
 function syncSettings(){return {url:$('syncUrl').value.trim(),sheets:syncDefinitions.map(([kind,name])=>({kind,name:$('sync-name-'+kind).value.trim()||name,enabled:$('sync-use-'+kind).checked}))}}
 function syncInvalidate(){syncStaged=null;$('syncApply').disabled=true}
 function syncStatus(kind,msg){$('sync-status-'+kind).textContent=msg}
-async function syncCheck(){
- if(syncBusy)return;syncInvalidate();syncBusy=true;$('syncCheck').disabled=true;const settings=syncSettings(),staged=[];let failed=0;
- try{
- sheetDataUrl(settings.url,'Kinerja');localStorage.setItem(syncConfigKey,JSON.stringify(settings));
- const choices=settings.sheets.filter(s=>s.enabled);if(!choices.length)throw Error('Pilih minimal satu sheet.');
- for(const s of settings.sheets)syncStatus(s.kind,s.enabled?'Menunggu':'Tidak dipilih');
- $('syncFeedback').textContent='Membaca dan memeriksa sheet…';
- // bounded concurrency, one URL per sheet, abort timeout for each request
- let cursor=0;async function worker(){while(cursor<choices.length){const s=choices[cursor++];syncStatus(s.kind,'Membaca…');const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);try{
- const response=await fetch(sheetDataUrl(settings.url,s.name),{signal:controller.signal,credentials:'omit',cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const blob=await response.blob();if(blob.size>10*1024*1024)throw Error('Maksimal 10 MB per sheet.');const text=await blob.text();if(/^\s*</.test(text)||/google\.visualization\.Query\.setResponse/.test(text.trimStart().slice(0,100)))throw Error('Sheet tidak terbaca sebagai CSV. Periksa nama sheet dan akses pembaca.');const rows=csvRows(text);if(!syncHasData(rows)){syncStatus(s.kind,'Kosong — dilewati');continue}const parsed=syncDecode(s.kind,rows),count=syncCount(s.kind,parsed);staged.push({kind:s.kind,name:s.name,data:parsed,count});syncStatus(s.kind,count+' entri valid');
- }catch(e){failed++;syncStatus(s.kind,'Gagal: '+(e.name==='AbortError'?'waktu habis':e.message))}finally{clearTimeout(timer)}}}
- await Promise.all([worker(),worker(),worker()]);
- if(JSON.stringify(syncSettings())!==JSON.stringify(settings))throw Error('Pengaturan berubah saat pemeriksaan. Klik Periksa sheet kembali.');
- if(failed){$('syncFeedback').textContent=failed+' sheet gagal. Belum ada data dashboard yang diubah. Perbaiki atau nonaktifkan sheet tersebut lalu periksa kembali.';return}
- if(!staged.length){$('syncFeedback').textContent='Semua sheet kosong; tidak ada data yang diterapkan.';return}
- syncStaged=staged;$('syncApply').disabled=false;$('syncFeedback').textContent=staged.length+' sheet valid. Klik Terapkan data untuk memperbarui dashboard. Entri detail digabung menurut ID/periode; register FGTM mengganti seluruh tahun yang disertakan. Data yang tidak disertakan tetap tersimpan.';
- }catch(e){$('syncFeedback').textContent=e.message}finally{syncBusy=false;$('syncCheck').disabled=false}
+const syncActiveKey='up3-applied-sheet-v2';
+const syncRefreshMs=300000;
+let syncActive=null,syncLastAttempt=0,syncIssues=[],syncPending=null;
+function syncSignature(s){return JSON.stringify([s.url,s.sheets])}
+function syncMessage(msg){$('syncFeedback').textContent=msg;$('notice').textContent=msg}
+async function syncFetchCsv(url){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+ try {
+  const res=await fetch(url,{signal:controller.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error('HTTP '+res.status);
+  const blob=await res.blob();
+  if(blob.size>10*1024*1024)throw Error('Maksimal 10 MB per sheet.');
+  const text=await blob.text();
+  if(!text.trim()||/^\s*(?:<|google\.visualization)/.test(text))throw Error('Periksa akses pembaca dan nama sheet.');
+  return csvRows(text);
+ } finally {clearTimeout(timer)}
 }
+async function syncReadSheet(settings,s){
+ const url=new URL(sheetDataUrl(settings.url,s.name));
+ url.searchParams.set('_',String(Date.now()));
+ const parse=rows=>{
+  if(!syncHasData(rows))return null;
+  const data=syncDecode(s.kind,rows);
+  const count=syncCount(s.kind,data);
+  if(matched&&s.kind==='fglog'&&count<983)throw Error('Register tidak lengkap. Periksa filter sebelum mengganti data tahunan.');
+  const warning=matched&&s.kind==='performance'&&count<1160?'Kinerja hanya '+count+' entri. Periksa filter sumber.':'';
+  return {kind:s.kind,name:s.name,data,count,warning};
+ };
+ const known=syncDefinitions.findIndex(([k,n])=>s.kind===k&&s.name===n);
+ const gids=[1082801697,1984533995,1598011031,2039293538,282999052,15541159,1479410644,1906041399,1959423542,282679793,2099494333,751168198,174391777,2147359339];
+ const matched=known>=0&&await syncMatchesSource(url);
+ if(matched)url.searchParams.set('gid',String(gids[known]));
+ const primary=async()=>{
+  const rows=await syncFetchCsv(url);
+  return parse(rows);
+ };
+ if(!matched||!['performance','asset','fglog','yodaily'].includes(s.kind))return primary();
+ // Export preserves mixed cell types and rows hidden by filters. GViz is the fallback.
+ const csv=new URL(url.origin+url.pathname.replace(/gviz\/tq$/,'export'));
+ csv.searchParams.set('format','csv');
+ csv.searchParams.set('gid',String(gids[known]));
+ csv.searchParams.set('_',String(Date.now()));
+ let rows;
+ try{rows=await syncFetchCsv(csv)}catch{return primary()}
+ const result=parse(rows);
+ if(result?.warning){
+  try{const other=await primary();if(other&&other.count>result.count)return other}catch{}
+ }
+ return result;
+}
+async function syncCheck(automatic=false){
+ if(syncBusy)return;
+ syncInvalidate();syncBusy=true;syncIssues=[];syncPending=null;
+ $('syncCheck').disabled=true;
+ const settings=syncSettings(),staged=[];
+ if(automatic)$('notice').textContent='Memeriksa Google Sheets…';
+ const choices=settings.sheets.filter(s=>s.enabled);
+ try{
+  sheetDataUrl(settings.url,'Kinerja');
+  if(!choices.length)throw Error('Pilih minimal satu sheet.');
+  for(const s of settings.sheets)syncStatus(s.kind,s.enabled?'Menunggu':'Tidak dipilih');
+  $('syncFeedback').textContent='Memeriksa Google Sheets…';
+  let cursor=0;
+  async function worker(){
+   while(cursor<choices.length){
+    const s=choices[cursor++];
+    syncStatus(s.kind,'Membaca…');
+    try {
+     const result=await syncReadSheet(settings,s);
+     if(result)staged.push(result);
+     syncStatus(s.kind,result?result.count+' entri valid'+(result.warning?' · '+result.warning:''):'Kosong — dilewati');
+    }catch(err){
+     syncIssues.push(s.name);
+     syncStatus(s.kind,'Gagal: '+(err.name==='AbortError'?'waktu habis':err.message));
+    }
+   }
+  }
+  await Promise.all([worker(),worker(),worker()]);
+  if(syncSignature(syncSettings())!==syncSignature(settings))throw Error('Pengaturan berubah. Periksa kembali.');
+  if(automatic&&(!syncActive?.auto||document.querySelector('dialog[open]'))){$('syncFeedback').textContent='Pembaruan dijeda. Klik Periksa sheet untuk memeriksa ulang.';syncLastAttempt=0;return;}
+  const error=syncIssues.length?' Gagal: '+syncIssues.join(', ')+'. Data sebelumnya dipertahankan.':'';
+  if(!staged.length)throw Error('Tidak ada data baru.'+error);
+  syncStaged=staged;syncPending=settings;
+  $('syncApply').disabled=false;
+  $('syncFeedback').textContent=staged.length+' sheet valid. Klik Terapkan data untuk menggabungkan entri valid. Kolom KPI kosong mempertahankan nilai lama. Register FGTM mengganti tahun terkait.'+error;
+ }catch(err){
+  if(automatic)syncMessage('Sinkronisasi tertunda. '+err.message);
+  else $('syncFeedback').textContent=err.message;
+ }finally{syncBusy=false;$('syncCheck').disabled=false}
+ if(automatic&&syncStaged)syncCommit();
+}
+
 function syncPrepare(staged){
  const next={kpi:{...overrides},detail:syncClone(detailOverrides),fg:syncClone(fgImported),history:syncClone(reliabilityHistory),hi:syncClone(hiWorkbook),hiDates:{...(globalThis.up3HiDates||{})},notes:syncClone(notes)};
  for(const {kind,data} of staged){if(kind==='performance')Object.assign(next.kpi,data);else if(kind==='fglog')Object.assign(next.fg.logs,data);else if(kind==='fgmonthly')Object.assign(next.fg.monthly,data);else if(kind==='notes')Object.assign(next.notes,data);else if(kind==='hi')for(const r of data){next.hi[r.tahun]??={};next.hi[r.tahun][r.ulp+'|'+r.penyulang]=r.jumlah_trip;next.hiDates[r.tahun]=r.tanggal_rekap}else if(kind==='history')for(const r of data){const y=Number(r.periode.slice(0,4)),m=Number(r.periode.slice(5));if(r.kode_penyebab==='TOTAL'){if(y===2026)next.history.totals26[m]=r.values;else next.history.ens25[m]=r.values[2];}else{next.history.data[r.unit]??={};next.history.data[r.unit][y]??={};next.history.data[r.unit][y][m]??={};next.history.data[r.unit][y][m][r.kode_penyebab]=r.values;}}else Object.assign(next.detail[kind],data)}return next;
 }
-function syncPersist(next){
- const writes=[[storageKey,next.kpi],[detailStorage,next.detail],[fgStorage,next.fg],[syncHistoryKey,next.history],[syncHiKey,{data:next.hi,dates:next.hiDates}],[noteStorage,next.notes]],old=writes.map(([k])=>[k,localStorage.getItem(k)]);try{for(const [k,v] of writes)localStorage.setItem(k,JSON.stringify(v))}catch(e){for(const [k,v] of old)try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}throw Error('Penyimpanan browser gagal; perubahan dibatalkan.')}
+function syncPersist(next,config,msg){
+ const writes=[[syncActiveKey,config],[syncConfigKey,config],[syncActiveKey+'-stamp',msg],[storageKey,next.kpi],[detailStorage,next.detail],[fgStorage,next.fg],[syncHistoryKey,next.history],[syncHiKey,{data:next.hi,dates:next.hiDates}],[noteStorage,next.notes]],old=writes.map(([k])=>[k,localStorage.getItem(k)]);try{for(const [k,v] of writes)localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){for(const [k,v] of old)try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}throw Error('Penyimpanan browser gagal; perubahan dibatalkan.')}
  Object.assign(overrides,next.kpi);detailOverrides=next.detail;fgImported=next.fg;Object.assign(reliabilityHistory,next.history);for(const y of ['2025','2026'])hiWorkbook[y]=next.hi[y];globalThis.up3HiDates=next.hiDates;notes=next.notes;
 }
 $('syncOpen').onclick=()=>{$('importDialog').close();$('syncDialog').showModal()};
 $('syncClose').onclick=()=>{if(!syncBusy)$('syncDialog').close()};
-$('syncCheck').onclick=syncCheck;
-$('syncApply').onclick=()=>{if(!syncStaged||syncBusy)return;try{syncPersist(syncPrepare(syncStaged));const n=syncStaged.length;syncInvalidate();render();$('syncFeedback').textContent=n+' sheet berhasil diterapkan · '+new Date().toLocaleString('id-ID',{timeZone:'Asia/Jayapura'})+' WIT. Tersimpan di browser ini.';$('notice').textContent='Data diperbarui dari satu spreadsheet ('+n+' sheet).'}catch(e){$('syncFeedback').textContent=e.message}};
+function syncCommit(){
+ if(!syncStaged||!syncPending||syncBusy||syncSignature(syncSettings())!==syncSignature(syncPending))return;
+ try{
+  const config={...syncPending,auto:$('syncAuto').checked};
+  const total=syncStaged.reduce((sum,x)=>sum+x.count,0);
+  const stamp=new Date().toLocaleString('id-ID',{timeZone:'Asia/Jayapura'});
+  const msg='Google Sheets · '+syncStaged.length+' sheet · '+total.toLocaleString('id-ID')+' entri · '+stamp+' WIT'+syncStaged.filter(s=>s.warning).map(s=>' · '+s.warning).join('')+(syncIssues.length?' · Gagal: '+syncIssues.join(', ')+'. Data sebelumnya dipertahankan.':'');
+  syncPersist(syncPrepare(syncStaged),config,msg);
+  syncActive=config; syncLastAttempt=Date.now();
+  syncInvalidate(); render(); syncMessage(msg);
+ }catch(err){syncMessage('Gagal menerapkan data. '+err.message)}
+}
+$('syncCheck').onclick=()=>syncCheck(false);
+$('syncApply').onclick=syncCommit;
+
 $('syncDialog').addEventListener('cancel',e=>{if(syncBusy)e.preventDefault()});
 $('syncDialog').addEventListener('change',syncInvalidate);
 $('syncDialog').addEventListener('input',syncInvalidate);
@@ -80,4 +210,61 @@ $('syncDialog').addEventListener('input',syncInvalidate);
  $('syncSheetRows').innerHTML=syncDefinitions.map(([kind,name,label])=>'<tr><td><input id="sync-use-'+kind+'" type="checkbox" checked aria-label="Gunakan '+ehtml(name)+'"></td><td>'+ehtml(label)+'</td><td><input id="sync-name-'+kind+'" value="'+ehtml(name)+'" aria-label="Nama sheet '+ehtml(name)+'"></td><td id="sync-status-'+kind+'">Belum diperiksa</td></tr>').join('');
  try{const c=JSON.parse(localStorage.getItem(syncConfigKey)||'null');if(c){$('syncUrl').value=c.url||'';for(const s of c.sheets||[]){if($('sync-name-'+s.kind)){$('sync-name-'+s.kind).value=s.name;$('sync-use-'+s.kind).checked=!!s.enabled}}}const h=JSON.parse(localStorage.getItem(syncHistoryKey)||'null');if(h?.data&&h?.totals26&&h?.ens25)Object.assign(reliabilityHistory,h);const hi=JSON.parse(localStorage.getItem(syncHiKey)||'null');if(hi?.data){for(const y of ['2025','2026'])if(hi.data[y])hiWorkbook[y]=hi.data[y];globalThis.up3HiDates=hi.dates||{}}}catch{}
  render();
+})();
+
+async function syncMatchesSource(url){
+ const id=url.pathname.split('/')[3];
+ if(!globalThis.crypto?.subtle)return false;
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));
+ return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')==='abd9fe30114e55b4596ac3f73ab5d7df35c5605681b865cf1ca3ffc2fb269d28';
+}
+function syncRefresh(){
+ if(!syncActive?.auto||syncBusy||document.hidden||document.querySelector('dialog[open]')||Date.now()-syncLastAttempt<syncRefreshMs)return;
+ if(syncSignature(syncSettings())!==syncSignature(syncActive))return;
+ syncLastAttempt=Date.now();
+ syncCheck(true);
+}
+(async function startLiveSync(){
+ let defaultSource='';
+ const sourceId=globalThis.location?.hash?.match(/^#sumber=([a-zA-Z0-9_-]{20,100})$/)?.[1];
+ if(sourceId){
+  try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+  const source=new URL('https://docs.google.com/spreadsheets/d/'+sourceId+'/edit');
+  if(await syncMatchesSource(source))defaultSource=source.href;
+ }
+ try {
+  syncActive=JSON.parse(localStorage.getItem(syncActiveKey)||'null');
+  if(!syncActive&&defaultSource&&(!$('syncUrl').value||$('syncUrl').value.includes(defaultSource.split('/')[5]))){
+   $('syncUrl').value=defaultSource;
+   for(const [kind,name] of syncDefinitions){
+    $('sync-name-'+kind).value=name;
+    $('sync-use-'+kind).checked=true;
+   }
+   syncActive={...syncSettings(),auto:true};
+  }
+  if(syncActive){
+   $('syncUrl').value=syncActive.url;
+   for(const entry of syncActive.sheets){
+    $('sync-name-'+entry.kind).value=entry.name;
+    $('sync-use-'+entry.kind).checked=entry.enabled;
+   }
+   $('syncAuto').checked=syncActive.auto;
+   $('notice').textContent=localStorage.getItem(syncActiveKey+'-stamp')||'Menghubungkan Google Sheets…';
+  }
+ }catch{}
+ $('syncAuto').addEventListener('change',()=>{
+  if(!syncActive)return;
+  syncActive.auto=$('syncAuto').checked;
+  try{localStorage.setItem(syncActiveKey,JSON.stringify(syncActive))}catch{}
+ });
+ $('syncDialog').addEventListener('close',()=>{
+  if(!syncActive)return;
+  $('syncUrl').value=syncActive.url;
+  for(const s of syncActive.sheets){$('sync-name-'+s.kind).value=s.name;$('sync-use-'+s.kind).checked=s.enabled}
+  syncInvalidate();
+ });
+ document.addEventListener('visibilitychange',syncRefresh);
+ if(!syncActive&&$('syncUrl').value)$('syncFeedback').textContent='Pilih sheet, periksa, lalu terapkan untuk memulai pembaruan otomatis.';
+ setInterval(syncRefresh,30000);
+ syncRefresh();
 })();
