@@ -892,7 +892,7 @@ $('detailExport').onclick=()=>{
  if(detailTab==='cause'&&causeView==='history'){exportCauseHistory();return}
  if(detailTab==='hi'){
   const rows=(hiForPeriod()||[]).filter(r=>(unit()===dataset.units[0]||unit().slice(4)===r.ulp)&&(!hiFilter||hiFilter===r.band[0]));
-  csvDownload([['Tahun','Bulan','ULP','Penyulang','Jumlah trip','Kategori HI'],...rows.map(r=>[hiYear,hiBasis==='monthly'?month():'Rekap workbook',r.ulp,r.name,r.trips,r.band[1]])],'Health_Index_Penyulang.csv');
+  csvDownload([['Tahun','Bulan','ULP','Penyulang','Jumlah trip','Kategori HI'],...rows.map(r=>[hiYear,hiBasis==='workbook'?'Rekap workbook':(hiBasis==='cumulative'?'Jan–'+months[month()-1]:months[month()-1]),r.ulp,r.name,r.trips,r.band[1]])],'Health_Index_Penyulang.csv');
   return;
  }
  if(detailTab==='fgtm'){
@@ -1545,14 +1545,19 @@ const hiBands=[
  ['sempurna','Sempurna','#16697e','0 trip']
 ];
 let hiYear='2026',hiFilter='',mapMode='kpi',hiBasis='workbook',faultComparison='matched';
+function hiFeeders(year,rows=fgAllRows()){
+ const importedHi=Object.keys(hiWorkbook[year]||{}).map(k=>k.split('|'));
+ return new Map([...fgtmData.feeders,...importedHi,...rows.map(r=>[r.ulp,r.penyulang])].map(pair=>[pair.join('|'),pair]));
+}
 function hiForPeriod(){
  const period=hiYear+'-'+String(month()).padStart(2,'0');
- if(hiBasis==='monthly'&&period>fgCutoff(hiYear).slice(0,7))return null;
  const rows=fgAllRows(), counts=new Map();
- const importedHi=Object.keys(hiWorkbook[hiYear]||{}).map(k=>k.split('|'));
- const feeders=new Map([...fgtmData.feeders,...importedHi,...rows.map(r=>[r.ulp,r.penyulang])].map(pair=>[pair.join('|'),pair]));
+ const coverage=hiCoverage(hiYear,rows);
+ if(hiBasis!=='workbook'&&(!coverage.length||period<coverage[0]||period>coverage[1]))return null;
+ const feeders=hiFeeders(hiYear,rows);
  for(const r of rows){
-  if(!r.tanggal.startsWith(period+'-')||fgNormalize(r.kontrol)!=='TRIP')continue;
+  const ym=r.tanggal.slice(0,7);
+  if(!ym.startsWith(hiYear+'-')||(hiBasis==='cumulative'?ym>period:ym!==period)||fgNormalize(r.kontrol)!=='TRIP')continue;
   const key=r.ulp+'|'+r.penyulang;
   counts.set(key,(counts.get(key)||0)+1);
  }
@@ -1575,10 +1580,10 @@ function hiPeriodNote(){
   ?' · Bulan terakhir pada register, data tercatat sampai '+cutoff:'';
 }
 function hiBasisPicker(){
- return '<label>Basis HI<select data-hi-basis><option value="workbook" '+(hiBasis==='workbook'?'selected':'')+'>Rekap workbook</option><option value="monthly" '+(hiBasis==='monthly'?'selected':'')+'>Trip bulanan FGTM</option></select></label>';
+ return '<label>Basis HI<select data-hi-basis><option value="workbook" '+(hiBasis==='workbook'?'selected':'')+'>Rekap workbook</option><option value="cumulative" '+(hiBasis==='cumulative'?'selected':'')+'>TRIP kumulatif bulanan FGTM</option><option value="monthly" '+(hiBasis==='monthly'?'selected':'')+'>Trip bulanan FGTM</option></select></label>';
 }
 function hiPeriodLabel(){
- return (hiBasis==='monthly'?months[month()-1]+' ':'')+hiYear+hiPeriodNote();
+ return (hiBasis==='cumulative'?'Januari–'+months[month()-1]+' ':hiBasis==='monthly'?months[month()-1]+' ':'')+hiYear+hiPeriodNote();
 }
 function metricBars(title,rows,series){
  const max=Math.max(1,...rows.flatMap(([,values])=>values));
@@ -1634,15 +1639,27 @@ function hiDashRank(rows){
  const max=Math.max(1,...rows.map(r=>r.trips));
  return rows.length?'<div class="hid-rank" tabindex="0">'+rows.map(r=>'<div class="hid-rank-row"><span title="'+ehtml(r.name+' · '+r.ulp)+'">'+ehtml(r.name)+'<small>'+ehtml(r.ulp)+'</small></span><div class="hid-track"><i style="width:'+r.trips/max*100+'%;background:'+r.band[2]+'"></i></div><b>'+fmt(r.trips)+'</b></div>').join('')+'</div>':'<p class="empty">Tidak ada penyulang dalam kategori ini.</p>';
 }
+function hiCoverage(year,rows=fgAllRows()){
+ const dates=rows.filter(r=>r.tanggal.startsWith(year+'-')).map(r=>r.tanggal).sort();
+ return dates.length?[dates[0].slice(0,7),fgCutoff(year).slice(0,7)]:[];
+}
 function hiDashTrends(picked){
- const register=fgAllRows().filter(r=>fgNormalize(r.kontrol)==='TRIP');
- const feederKeys=[...new Set([...fgtmData.feeders.map(p=>p.join('|')),...Object.keys(hiWorkbook[hiYear]||{}),...register.map(r=>r.ulp+'|'+r.penyulang)])].filter(k=>!picked||k.split('|')[0]===picked);
- const cov=y=>{const dates=register.filter(r=>r.tanggal.startsWith(y)).map(r=>r.tanggal).sort();return dates.length?[dates[0].slice(0,7),fgCutoff(y).slice(0,7)]:[]};
- const coverage=Object.fromEntries(['2025','2026'].map(y=>[y,cov(y)]));
+ const rows=fgAllRows(), register=rows.filter(r=>fgNormalize(r.kontrol)==='TRIP');
+ const feederKeys=[...hiFeeders(hiYear,rows).keys()].filter(k=>!picked||k.split('|')[0]===picked);
+ const coverage=Object.fromEntries(['2025','2026'].map(y=>[y,hiCoverage(y,rows)]));
  const pairs=new Map(),totals=new Map();
  for(const r of register){if(picked&&r.ulp!==picked)continue;const ym=r.tanggal.slice(0,7),k=ym+'|'+r.ulp+'|'+r.penyulang;pairs.set(k,(pairs.get(k)||0)+1);totals.set(ym,(totals.get(ym)||0)+1);}
  const valid=(y,ym)=>coverage[y].length&&ym>=coverage[y][0]&&ym<=coverage[y][1];
- const group=months.map((m,i)=>{const ym=hiYear+'-'+String(i+1).padStart(2,'0');const counts=[0,0,0,0];if(!valid(hiYear,ym))return [m.slice(0,3),[null,null,null,null]];for(const key of feederKeys){const n=pairs.get(ym+'|'+key)||0;counts[n>=10?0:n>=4?1:n>0?2:3]++;}return [m.slice(0,3),counts]});
+ const running=new Map();
+ const group=months.map((m,i)=>{
+  const ym=hiYear+'-'+String(i+1).padStart(2,'0'),counts=[0,0,0,0];
+  if(!valid(hiYear,ym))return [m.slice(0,3),[null,null,null,null]];
+  for(const key of feederKeys){
+   const n=(running.get(key)||0)+(pairs.get(ym+'|'+key)||0);running.set(key,n);
+   counts[n>=10?0:n>=4?1:n>0?2:3]++;
+  }
+  return [m.slice(0,3),counts];
+ });
  const monthly=months.map((m,i)=>[m.slice(0,3),['2025','2026'].map(y=>{const ym=y+'-'+String(i+1).padStart(2,'0');return valid(y,ym)?totals.get(ym)||0:null})]);
  const sum=[0,0],cumulative=monthly.map(([m,vals])=>[m,vals.map((v,i)=>v==null?null:(sum[i]+=v))]);
  return {group,monthly,cumulative,coverage};
@@ -1657,8 +1674,8 @@ function renderHealthIndex(){
  const note='Register FGTM · 2025 s.d. '+fgCutoff('2025')+'; 2026 s.d. '+fgCutoff('2026')+'. Bulan di luar cakupan kosong; bulan terakhir dapat parsial.';
  return '<div class="hid"><h2>Health Index Penyulang · '+ehtml(unit())+'</h2><div class="detail-filters">'+hiYearPicker()+hiBasisPicker()+
  '<label>Kategori ranking<select id="hiFilter"><option value="">Semua kategori</option>'+hiBands.map(([id,label])=>'<option value="'+id+'" '+(hiFilter===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div>'+
- '<p class="muted">'+ehtml(hiPeriodLabel())+' · '+(hiBasis==='workbook'?'Rekap jumlah trip workbook; penyulang tanpa catatan trip dihitung 0.':'Jumlah trip pada bulan terpilih dari register FGTM.')+' Kategori mengikuti ambang HI yang sudah digunakan dashboard.</p>'+hiLegend()+
- (all?'<div class="hid-kpis">'+hiBands.map(([,label,color,rule],i)=>'<div style="--hid-color:'+color+'"><span>'+label+' · '+rule+'</span><strong>'+counts[i]+'</strong><small>'+fmt(scope.length?counts[i]/scope.length*100:0)+'% dari '+scope.length+' penyulang</small></div>').join('')+'</div><div class="hid-grid"><div class="hid-ranking">'+hiDashPanel('Ranking trip per penyulang',hiDashRank(rows),'Kategori ranking berlaku pada grafik ini.')+'</div><div>'+hiDashPanel('Tren kategori HI bulanan · '+hiYear,hiDashPlot(trends.group,series),'Kategori berdasarkan trip bulanan (bukan rekap workbook).')+'</div><div>'+hiDashPanel('Kategori HI per ULP',hiDashPlot(byUlp,series))+'</div><div>'+hiDashPanel('Komposisi Health Index',hiDashDonut(counts,series))+'</div><div>'+hiDashPanel('Gangguan (TRIP) bulanan UP3 / ULP',hiDashPlot(trends.monthly,yearSeries,'line'),note)+'</div><div class="hid-wide">'+hiDashPanel('Gangguan (TRIP) kumulatif UP3 / ULP',hiDashPlot(trends.cumulative,yearSeries,'line'),note)+'</div></div>':'<p class="empty">Data HI untuk periode terpilih belum tersedia.</p><div class="hid-grid">'+hiDashPanel('Tren kategori HI bulanan · '+hiYear,hiDashPlot(trends.group,series),note)+hiDashPanel('Gangguan (TRIP) bulanan',hiDashPlot(trends.monthly,yearSeries,'line'),note)+'</div>')+'</div>';
+ '<p class="muted">'+ehtml(hiPeriodLabel())+' · '+(hiBasis==='workbook'?'Rekap jumlah trip workbook; penyulang tanpa catatan trip dihitung 0.':(hiBasis==='cumulative'?'Jumlah TRIP sejak Januari sampai periode terpilih.':'Jumlah trip pada bulan terpilih dari register FGTM.'))+' Kategori mengikuti ambang HI yang sudah digunakan dashboard.</p>'+hiLegend()+
+ (all?'<div class="hid-kpis">'+hiBands.map(([,label,color,rule],i)=>'<div style="--hid-color:'+color+'"><span>'+label+' · '+rule+'</span><strong>'+counts[i]+'</strong><small>'+fmt(scope.length?counts[i]/scope.length*100:0)+'% dari '+scope.length+' penyulang</small></div>').join('')+'</div><div class="hid-grid"><div class="hid-ranking">'+hiDashPanel('Ranking trip per penyulang',hiDashRank(rows),'Kategori ranking berlaku pada grafik ini.')+'</div><div>'+hiDashPanel('Tren jumlah penyulang HI kumulatif bulanan · '+hiYear,hiDashPlot(trends.group,series),'Setiap bulan: klasifikasi ulang setiap penyulang berdasarkan total TRIP sejak Januari; satu penyulang hanya dihitung pada satu kategori. '+note)+'</div><div>'+hiDashPanel('Kategori HI per ULP',hiDashPlot(byUlp,series))+'</div><div>'+hiDashPanel('Komposisi Health Index',hiDashDonut(counts,series))+'</div><div>'+hiDashPanel('Gangguan (TRIP) bulanan UP3 / ULP',hiDashPlot(trends.monthly,yearSeries,'line'),note)+'</div><div class="hid-wide">'+hiDashPanel('Gangguan (TRIP) kumulatif UP3 / ULP',hiDashPlot(trends.cumulative,yearSeries,'line'),note)+'</div></div>':'<p class="empty">Data HI untuk periode terpilih belum tersedia.</p><div class="hid-grid">'+hiDashPanel('Tren jumlah penyulang HI kumulatif bulanan · '+hiYear,hiDashPlot(trends.group,series),'Klasifikasi berdasarkan jumlah TRIP sejak Januari. '+note)+hiDashPanel('Gangguan (TRIP) bulanan',hiDashPlot(trends.monthly,yearSeries,'line'),note)+'</div>')+'</div>';
 }
 
 function changeHiYear(event){
