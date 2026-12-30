@@ -191,40 +191,67 @@ body>header>strong{text-align:center}
 @media(max-width:480px){.header-brand img{width:30px;height:30px}}
 
 
-/* Inspeksi JTM: komposisi dan penyelesaian ROW/HAR */
-.inspection-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 0 14px}
+/* Inspeksi JTM: visualisasi ROW / HAR ringkas */
+.inspection-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 10px}
 .inspection-head h2{margin:0;font-size:21px;line-height:1.25}
 .inspection-head p{margin:4px 0 0}
-.inspection-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:10px 0 16px}
-.inspection-controls label{display:grid;gap:5px;font-weight:650;font-size:12px;min-width:125px;flex:1}
-.inspection-controls label:last-of-type{flex:1.5}
-.inspection-controls select{width:100%;min-width:0}
-.inspection-controls button{min-height:36px}
-.inspection-donuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 12px}
-.inspection-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
-.inspection-panel{border:1px solid var(--line,#dce6ed);border-radius:10px;padding:14px;background:#fff;min-width:0;overflow:hidden}
-.inspection-panel h3{font-size:15px;margin:0 0 5px;color:#13384a;line-height:1.3}
-.inspection-panel .inspection-subtitle{font-size:12px;margin:4px 0 10px;color:#506577}
-.inspection-donut-body{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
-.inspection-donut-body svg{width:142px;height:142px;flex-shrink:0}
-.inspection-donut-legend{display:grid;gap:6px;flex:1;min-width:142px;font-size:11px}
-.inspection-key{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:6px;align-items:center}
-.inspection-key i,.inspection-stack-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.inspection-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.inspection-controls label{display:grid;gap:4px;font-weight:650;font-size:12px;min-width:125px;flex:1}
+.inspection-controls label:last-of-type{flex:1.45}
+.inspection-controls select{width:100%;min-width:0;background:#087f83;color:white;border-color:#086b72;font-weight:650;padding:7px 9px}
+.inspection-controls select option{color:#123748;background:white}
+.inspection-controls button{min-height:32px}
+.inspection-board-wrap{container:inspection-board / inline-size}
+.inspection-board{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:start;margin:0 0 12px}
+.inspection-donuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;min-width:0;align-items:start}
+.inspection-panels,.inspection-trends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
+.inspection-panel{border:1px solid var(--line,#dce6ed);border-radius:9px;padding:11px;background:#fff;min-width:0;overflow:hidden}
+.inspection-panel h3{font-size:14px;margin:0 0 4px;color:#13384a;line-height:1.25}
+.inspection-panel .inspection-subtitle{font-size:11px;margin:2px 0 7px;color:#506577}
+.inspection-donut-body{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.inspection-donut-body svg{width:114px;height:114px;min-width:0;flex-shrink:0}
+.inspection-donut-legend{display:grid;gap:4px;flex:1;min-width:120px;font-size:11px}
+.inspection-key{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:4px;align-items:center}
+.inspection-key i,.inspection-stack-legend i{display:inline-block;width:9px;height:9px;border-radius:2px;flex-shrink:0}
 .inspection-key span{overflow-wrap:anywhere;line-height:1.2}
 .inspection-key b{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
-.inspection-stack-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:8px 0;font-size:11px;color:#344d5b}
-.inspection-stack-legend span{display:flex;align-items:center;gap:5px}
-.inspection-chart-scroll{overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 5px}
-.inspection-chart-scroll svg{display:block;max-width:none;min-height:240px}
+.inspection-key small{font-size:inherit;font-weight:500}
+.inspection-stack-legend{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;margin:5px 0;font-size:10px;color:#344d5b;min-height:26px}
+.inspection-stack-legend span{display:flex;align-items:center;gap:4px}
+.inspection-chart-scroll{overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 4px}
+.inspection-chart-scroll svg{display:block;max-width:none}
 .inspection-chart-scroll:focus-visible{outline:2px solid var(--accent)}
-.inspection-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}
-.inspection-stat{display:flex;align-items:center;gap:14px;border:1px solid var(--line,#dce6ed);border-radius:10px;padding:12px 16px;background:#f4faf8;min-width:0}
-.inspection-stat strong{font-size:clamp(25px,2.6vw,34px);font-variant-numeric:tabular-nums;color:#007b71}
-.inspection-stat span{font-size:12px;color:#385869;line-height:1.5}
-.inspection-stat b{display:block;font-size:14px;color:#153b4b}
-@media(max-width:1100px){.inspection-donut-body{justify-content:flex-start}.inspection-donut-legend{min-width:130px}.inspection-donut-body svg{width:125px;height:125px}}
-@media(max-width:760px){.inspection-donuts,.inspection-panels{grid-template-columns:1fr}.inspection-donut-body svg{width:150px;height:150px}.inspection-controls label{min-width:130px}.inspection-summary{grid-template-columns:1fr}}
-@media print{.inspection-chart-scroll{overflow:visible}.inspection-panel{break-inside:avoid}.inspection-chart-scroll svg{min-width:0!important;width:100%!important}.inspection-controls button{display:none}}
+.inspection-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 12px}
+.inspection-stat{display:flex;align-items:center;gap:12px;border:1px solid var(--line,#dce6ed);border-radius:9px;padding:8px 12px;background:#f4faf8;min-width:0}
+.inspection-stat strong{font-size:clamp(24px,2.5vw,30px);font-variant-numeric:tabular-nums;color:#007b71}
+.inspection-stat span{font-size:11px;color:#385869;line-height:1.5}
+.inspection-stat b{display:block;font-size:13px;color:#153b4b}
+.inspection-trend-head{font-size:16px;margin:14px 0 8px}
+.inspection-trends{margin-bottom:9px}
+@container inspection-board (min-width:940px){
+ .inspection-board{grid-template-columns:minmax(215px,1fr) minmax(0,3.1fr)}
+ .inspection-donuts{grid-template-columns:1fr}
+ .inspection-donuts .inspection-panel{padding:9px}
+ .inspection-donut-body{flex-wrap:nowrap;justify-content:flex-start;gap:6px;align-items:flex-start}
+ .inspection-donut-body svg{width:82px;height:82px;margin-top:4px}
+ .inspection-donut-legend{min-width:0;font-size:10px;gap:4px}
+ .inspection-key{grid-template-columns:7px minmax(0,1fr) auto;gap:3px}
+ .inspection-panels{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+ .inspection-chart-scroll svg{height:235px}
+}
+@container inspection-board (min-width:1250px){
+ .inspection-board{grid-template-columns:minmax(250px,1fr) minmax(0,3.4fr)}
+ .inspection-donut-body svg{width:102px;height:102px}
+ .inspection-donut-legend{font-size:11px}
+ .inspection-chart-scroll svg{height:255px}
+}
+@container inspection-board (max-width:700px){
+ .inspection-donuts,.inspection-panels,.inspection-trends{grid-template-columns:1fr}
+ .inspection-donut-body{justify-content:flex-start}
+ .inspection-donut-legend{min-width:140px}
+}
+@media(max-width:560px){.inspection-summary{grid-template-columns:1fr}.inspection-controls label{min-width:130px}}
+@media print{.inspection-board{grid-template-columns:minmax(175px,1fr) minmax(0,3fr)}.inspection-donuts{grid-template-columns:1fr}.inspection-chart-scroll{overflow:visible}.inspection-panel{break-inside:avoid}.inspection-chart-scroll svg{min-width:0!important;width:100%!important;height:auto}.inspection-controls button{display:none}.inspection-controls select{color:#13384a;background:white}}
 
 </style>
 </head><body>
@@ -1866,7 +1893,8 @@ $('detailBody').addEventListener('change',e=>{if(e.target.matches('[data-scada-d
    paths+='<circle cx="67" cy="67" r="'+r+'" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="24" stroke-dasharray="'+len+' '+Math.max(0,c-len)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 67 67)"><title>'+ehtml(label)+': '+fmt(n)+' ('+(n/total*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%)</title></circle>';
    offset+=len;
   });
-  const legend=items.map(([label,n],i)=>'<div class="inspection-key"><i style="background:'+colors[i%colors.length]+'"></i><span>'+ehtml(label)+'</span><b>'+fmt(n)+' <small>('+ (n/total*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%)</small></b></div>').join('');
+  const showPercent=title==='Komposisi temuan';
+  const legend=items.map(([label,n],i)=>'<div class="inspection-key" title="'+ehtml(label)+': '+fmt(n)+' ('+(n/total*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%)"><i style="background:'+colors[i%colors.length]+'"></i><span>'+ehtml(label)+'</span><b>'+fmt(n)+(showPercent?' <small>('+ (n/total*100).toLocaleString('id-ID',{maximumFractionDigits:1})+'%)</small>':'')+'</b></div>').join('');
   return '<section class="inspection-panel"><h3>'+ehtml(title)+'</h3>'+(subtitle?'<p class="inspection-subtitle">'+ehtml(subtitle)+'</p>':'')+'<div class="inspection-donut-body"><svg viewBox="0 0 134 134" role="img" aria-label="'+ehtml(title)+'">'+paths+'<text x="67" y="65" text-anchor="middle" font-size="19" font-weight="750" fill="#153b4b">'+fmt(total)+'</text><text x="67" y="80" text-anchor="middle" font-size="10" fill="#506577">temuan</text></svg><div class="inspection-donut-legend">'+legend+'</div></div></section>';
  }
  function inspectionTypeItems(rows){
@@ -1887,9 +1915,9 @@ $('detailBody').addEventListener('change',e=>{if(e.target.matches('[data-scada-d
   const max=Math.max(0,...ordered.map(r=>total(r[1])));
   if(!max)return '<section class="inspection-panel"><h3>'+ehtml(title)+'</h3><p class="muted">Belum ada catatan pada pilihan ini.</p></section>';
   const visible=statuses.map((s,i)=>({s,i})).filter(({i})=>ordered.some(([,v])=>v[i]>0));
-  const raw=max*1.13/4,power=Math.pow(10,Math.floor(Math.log10(raw))),step=Math.max(1,([1,2,2.5,5,10].find(x=>x*power>=raw)||10)*power);
-  const cap=Math.ceil(max*1.13/step)*step;
-  const width=Math.max(450,ordered.length*(key==='unit'?70:64)+58),height=310,left=51,right=10,top=20,bottom=key==='unit'?67:96,plot=height-top-bottom,slot=(width-left-right)/ordered.length,bw=Math.min(41,slot*.7);
+  const raw=max*1.08/5,power=Math.pow(10,Math.floor(Math.log10(raw))),step=Math.max(1,([1,2,2.5,5,10].find(x=>x*power>=raw)||10)*power);
+  const cap=Math.ceil(max*1.08/step)*step;
+  const width=Math.max(key==='unit'?300:380,ordered.length*(key==='unit'?40:key==='periode'?48:34)+52),height=244,left=42,right=8,top=18,bottom=key==='unit'?32:78,plot=height-top-bottom,slot=(width-left-right)/ordered.length,bw=Math.min(38,slot*.76);
   let svg='<svg viewBox="0 0 '+width+' '+height+'" style="width:100%;min-width:'+width+'px" role="img" aria-label="'+ehtml(title)+'">';
   for(let n=0;n<=cap+step/100;n+=step){
    const y=top+plot*(1-n/cap);
@@ -1899,16 +1927,16 @@ $('detailBody').addEventListener('change',e=>{if(e.target.matches('[data-scada-d
    const x=left+slot*(i+.5);let cursor=top+plot;
    vals.forEach((n,j)=>{if(!n)return;const h=n/cap*plot;cursor-=h;const status=statuses[j],color=inspectionStatusColors[status];
     svg+='<rect x="'+(x-bw/2)+'" y="'+cursor+'" width="'+bw+'" height="'+h+'" fill="'+color+'"><title>'+ehtml(name)+' — '+ehtml(status)+': '+fmt(n)+'</title></rect>';
-    if(h>15&&bw>29){const ink=(status==='Belum diisi'||status==='HAR sedang dikerjakan')?'#153b4b':'#fff';svg+='<text x="'+x+'" y="'+(cursor+h/2+3.5)+'" text-anchor="middle" font-size="10" font-weight="650" fill="'+ink+'">'+fmt(n)+'</text>'}
+    if(h>14&&bw>19){const ink=(status==='Belum diisi'||status==='HAR sedang dikerjakan')?'#153b4b':'#fff';svg+='<text x="'+x+'" y="'+(cursor+h/2+3.5)+'" text-anchor="middle" font-size="9" font-weight="650" fill="'+ink+'">'+fmt(n)+'</text>'}
    });
-   const label=key==='unit'?name.replace(/^ULP /,''):name,short=label.length>23?label.slice(0,21)+'…':label;
+   const label=key==='unit'?name.replace(/^ULP /,''):key==='periode'?months[Number(name.slice(5))-1].slice(0,3)+' '+name.slice(2,4):name,short=label.length>17?label.slice(0,15)+'…':label;
    svg+='<text x="'+x+'" y="'+(Math.max(11,cursor-5))+'" font-size="11" font-weight="700" text-anchor="middle" fill="#244757">'+fmt(total(vals))+'</text>';
    if(key==='unit')svg+='<text x="'+x+'" y="'+(top+plot+17)+'" text-anchor="middle" fill="#38505c" font-size="10"><title>'+ehtml(name)+'</title>'+ehtml(short)+'</text>';
-   else svg+='<text x="'+x+'" y="'+(top+plot+13)+'" transform="rotate(-43 '+x+' '+(top+plot+13)+')" text-anchor="end" fill="#38505c" font-size="10"><title>'+ehtml(name)+'</title>'+ehtml(short)+'</text>';
+   else svg+='<text x="'+x+'" y="'+(top+plot+13)+'" transform="rotate(-52 '+x+' '+(top+plot+13)+')" text-anchor="end" fill="#38505c" font-size="10"><title>'+ehtml(name)+'</title>'+ehtml(short)+'</text>';
   });
   svg+='</svg>';
   const legend=visible.map(({s})=>'<span><i style="background:'+inspectionStatusColors[s]+'"></i>'+ehtml(s)+'</span>').join('');
-  const chartNote=key==='penyulang'?(topLimited?'15 penyulang terbesar dari '+allCount+' · pilih Lihat semua untuk membuka seluruhnya':allCount+' penyulang · gulir mendatar bila diperlukan'):'Jumlah catatan menurut status';
+  const chartNote=key==='penyulang'?(topLimited?'15 terbesar dari '+allCount+' penyulang · gulir untuk melihat grafik':allCount+' penyulang · gulir bila perlu'):key==='periode'?'Jumlah temuan tercatat tiap bulan':'Jumlah temuan menurut status';
   return '<section class="inspection-panel"><h3>'+ehtml(title)+'</h3><p class="inspection-subtitle">'+ehtml(chartNote)+'</p><div class="inspection-stack-legend">'+legend+'</div><div class="inspection-chart-scroll" tabindex="0" aria-label="'+ehtml(title)+'; dapat digulir mendatar">'+svg+'</div></section>';
  }
  function renderInspection(){
@@ -1924,8 +1952,8 @@ $('detailBody').addEventListener('change',e=>{if(e.target.matches('[data-scada-d
   return '<div class="inspection-head"><div><h2>Inspeksi dan eksekusi ROW / konstruksi</h2><p class="muted">'+ehtml(unit())+' · '+ehtml(inspectionFrom)+' sampai '+ehtml(inspectionTo)+'</p></div><span class="muted">'+(inspectionChartFromSync?'Data dari sinkronisasi Google Sheets':'Rekap awal dari Excel')+'</span></div>'+
   '<div class="inspection-controls">'+select('data-inspection-from','Dari bulan',periodOptions,inspectionFrom,'')+select('data-inspection-to','Sampai bulan',periodOptions,inspectionTo,'')+select('data-inspection-unit','ULP',dataset.units.map((u,i)=>[u,i===0?'Semua ULP':u]),unit(),'')+select('data-inspection-feeder','Penyulang',feeders.map(v=>[v,v]),inspectionFeeder,'Semua penyulang')+'<button type="button" data-inspection-reset>Reset filter</button><button type="button" data-inspection-all aria-pressed="'+inspectionShowAll+'">'+(inspectionShowAll?'Tampilkan 15 terbesar':'Lihat semua penyulang')+'</button></div>'+
   '<div class="inspection-summary">'+stat('Temuan konstruksi',k,fmt(har)+' selesai / dieksekusi · '+percent(har,k))+stat('Temuan ROW / pohon',w,fmt(done)+' ROW selesai · '+percent(done,w))+'</div>'+
-  '<div class="inspection-donuts">'+inspectionDonut('Komposisi temuan',[['Temuan konstruksi',k],['Temuan pohon / ROW',w]],['#0c817d','#a5dcd2'],'Jumlah kategori, bukan catatan unik')+inspectionDonut('Jenis temuan konstruksi',inspectionTypeItems(construction),typeColors,'7 kategori terbanyak + lainnya')+inspectionDonut('Jenis pohon',inspectionTypeItems(row),typeColors,'7 kategori terbanyak + lainnya')+'</div>'+
-  '<div class="inspection-panels">'+inspectionStack('Temuan konstruksi per ULP',construction,'unit','Konstruksi')+inspectionStack('Temuan konstruksi per penyulang',construction,'penyulang','Konstruksi')+inspectionStack('Temuan ROW per ULP',row,'unit','ROW')+inspectionStack('Temuan ROW per penyulang',row,'penyulang','ROW')+inspectionStack('Tren bulanan konstruksi',construction,'periode','Konstruksi',pRange)+inspectionStack('Tren bulanan ROW',row,'periode','ROW',pRange)+'</div>'+
+  '<div class="inspection-board-wrap"><div class="inspection-board"><div class="inspection-donuts">'+inspectionDonut('Komposisi temuan',[['Temuan konstruksi',k],['Temuan pohon / ROW',w]],['#0c817d','#a5dcd2'],'Jumlah kategori, bukan catatan unik')+inspectionDonut('Jenis temuan konstruksi',inspectionTypeItems(construction),typeColors,'7 kategori terbanyak + lainnya')+inspectionDonut('Jenis pohon',inspectionTypeItems(row),typeColors,'7 kategori terbanyak + lainnya')+'</div>'+
+  '<div class="inspection-panels">'+inspectionStack('Temuan konstruksi per ULP',construction,'unit','Konstruksi')+inspectionStack('Temuan konstruksi per penyulang',construction,'penyulang','Konstruksi')+inspectionStack('Temuan ROW per ULP',row,'unit','ROW')+inspectionStack('Temuan ROW per penyulang',row,'penyulang','ROW')+'</div></div><h3 class="inspection-trend-head">Tren bulanan inspeksi dan eksekusi</h3><div class="inspection-trends">'+inspectionStack('Tren bulanan konstruksi',construction,'periode','Konstruksi',pRange)+inspectionStack('Tren bulanan ROW',row,'periode','ROW',pRange)+'</div></div>'+
   '<p class="muted">Sumber: Inspeksi_Grafik pada template update data. Konstruksi = Temuan Konstruksi “Ada”; ROW = Pohon “Ada”. Satu catatan dapat termasuk kedua kelompok. Status kosong ditampilkan sebagai Belum diisi; tidak diasumsikan belum selesai. Jenis gabungan tetap dihitung sebagai satu catatan. Grafik menampilkan agregat, tanpa koordinat maupun identitas petugas.</p>';
  }
  $('detailBody').addEventListener('change',e=>{
