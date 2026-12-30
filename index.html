@@ -607,6 +607,7 @@ $('detailBody').addEventListener('change',e=>{const f=e.target.dataset.causeFilt
 function renderDetail(){
  $('detailTabs').innerHTML=Object.entries(detailKinds).filter(([,v])=>v.label).map(([k,v])=>'<button data-detail-tab="'+k+'" aria-pressed="'+(k===detailTab)+'">'+v.label+'</button>').join('');
  const body=$('detailBody');
+ if(detailTab==='inspection'){body.innerHTML=renderInspection();return}
  if(detailTab==='scada'){body.innerHTML=renderScada();return}
  if(detailTab==='cause'&&causeView==='history'){body.innerHTML=renderCauseHistory();return}
  if(detailTab==='trafo'){body.innerHTML=renderTrafo();return}
@@ -809,6 +810,7 @@ function downloadDetail(kind,blank){
  csvDownload([schema.fields,...rows],(blank?'Template_':'Ekspor_')+schema.sheet+'_UP3_Jayapura_2026.csv');
 }
 $('detailExport').onclick=()=>{
+ if(detailTab==='inspection'){csvDownload([inspectionFields,...inspectionScope().rows.map(r=>inspectionFields.map(k=>r[k]))],'Inspeksi_Rekap.csv');return}
  if(detailTab==='scada'){csvDownload([scadaFields,...scadaRows().rows.map(r=>scadaFields.map(k=>r[k]))],'SCADA_Rekap.csv');return}
  if(detailTab==='cause'&&causeView==='history'){exportCauseHistory();return}
  if(detailTab==='hi'){
@@ -1710,7 +1712,7 @@ $('dashboardActions').addEventListener('toggle',()=>{try{localStorage.setItem('u
 <script id="spreadsheet-sync">
 /* Satu workbook Google Sheets; setiap jenis data memiliki sheet sendiri. */
 const syncDefinitions=[
- ['performance','Kinerja','Kinerja utama, YO bulanan, anggaran'],['asset','Aset','Aset per UP3 / ULP'],['fault','Gangguan','Kubikel, recloser, LBS dan gangguan lain'],['trafo','Gangguan_Trafo','Register kerusakan trafo'],['cause','Penyebab','Rincian kontribusi SAIDI / SAIFI / ENS'],['history','Keandalan_Historis','Perbandingan keandalan 2024–2026'],['fglog','FGTM_Register','Register gangguan penyulang'],['fgmonthly','FGTM_Bulanan','Rekap bulanan 2025 / 2026'],['hi','HI_Penyulang','Health Index penyulang'],['yodaily','YO_Harian','Skor petugas, PO dan WO harian'],['pdkb','PDKB','Target dan realisasi PDKB'],['stock','Stok','Stok material per gudang / ULP'],['ito','ITO','Target, realisasi dan persentase ITO'],['notes','Catatan','Analisa, evaluasi dan rencana mitigasi'],['scada','SCADA_Rekap','Rekap kinerja SCADA tingkat UP3']
+ ['performance','Kinerja','Kinerja utama, YO bulanan, anggaran'],['asset','Aset','Aset per UP3 / ULP'],['fault','Gangguan','Kubikel, recloser, LBS dan gangguan lain'],['trafo','Gangguan_Trafo','Register kerusakan trafo'],['cause','Penyebab','Rincian kontribusi SAIDI / SAIFI / ENS'],['history','Keandalan_Historis','Perbandingan keandalan 2024–2026'],['fglog','FGTM_Register','Register gangguan penyulang'],['fgmonthly','FGTM_Bulanan','Rekap bulanan 2025 / 2026'],['hi','HI_Penyulang','Health Index penyulang'],['yodaily','YO_Harian','Skor petugas, PO dan WO harian'],['pdkb','PDKB','Target dan realisasi PDKB'],['stock','Stok','Stok material per gudang / ULP'],['ito','ITO','Target, realisasi dan persentase ITO'],['notes','Catatan','Analisa, evaluasi dan rencana mitigasi'],['scada','SCADA_Rekap','Rekap kinerja SCADA tingkat UP3'],['inspection','Inspeksi_Rekap','Rekap inspeksi JTM per bulan dan ULP']
 ];
 
 // Rekap SCADA tingkat UP3; data teknis per perangkat tetap berada pada sumber privat.
@@ -1758,6 +1760,58 @@ function renderScada(){
  '<h3>Rekap detail</h3>'+detailTable(['Kelompok','Indikator','Jumlah','Satuan','Keterangan'],rows.map(r=>[r.kelompok,r.indikator,fmt(r.jumlah),r.satuan,r.catatan]))+'<p class="muted">Sumber: SCADA_Rekap di template update data. Rincian teknis dan identitas perangkat tidak ditampilkan.</p>';
 }
 $('detailBody').addEventListener('change',e=>{if(e.target.matches('[data-scada-date]')){scadaDate=e.target.value;renderDetail();$('detailBody').querySelector('[data-scada-date]')?.focus()}});
+
+
+ // Rekap inspeksi JTM: hanya agregat per bulan dan ULP tanpa identitas aset atau petugas.
+ const inspectionFields=["periode","unit","jumlah_catatan","urgensi_tinggi","urgensi_sedang","urgensi_rendah","sudah_dieksekusi","urgensi_lain_kosong","row_selesai","har_selesai","produktif","non_produktif","pohon_ada","temuan_konstruksi"];
+ const inspectionStore='up3-inspeksi-rekap-v1';
+ const inspectionSeedRows=[["2025-10","ULP ABEPURA",125,45,40,5,35,0,86,4,31,93,95,38],["2025-10","ULP ARSO",92,0,12,1,79,0,90,2,51,41,91,1],["2025-10","ULP GENYEM",56,54,1,0,1,0,30,16,16,37,38,17],["2025-10","ULP JAYAPURA",290,106,82,12,90,0,148,7,35,156,150,149],["2025-10","ULP SARMI",26,1,24,0,1,0,8,0,15,11,24,0],["2025-10","ULP SENTANI",150,50,12,5,83,0,113,5,41,109,33,0],["2025-11","ULP ABEPURA",80,36,20,4,20,0,52,6,12,68,72,33],["2025-11","ULP ARSO",67,2,21,5,39,0,47,0,24,43,61,5],["2025-11","ULP GENYEM",2,2,0,0,0,0,0,2,0,2,0,2],["2025-11","ULP JAYAPURA",34,3,7,0,24,0,28,0,14,20,28,6],["2025-11","ULP SARMI",9,1,8,0,0,0,5,0,6,3,9,0],["2025-11","ULP SENTANI",45,9,2,2,32,0,41,2,17,28,3,0],["2025-12","ULP ABEPURA",61,30,14,3,14,0,41,3,13,48,39,20],["2025-12","ULP ARSO",81,1,23,0,57,0,80,2,39,42,79,2],["2025-12","ULP GENYEM",1,0,0,0,1,0,1,1,0,1,0,1],["2025-12","ULP JAYAPURA",135,28,16,1,90,0,91,3,34,101,87,42],["2025-12","ULP SARMI",2,2,0,0,0,0,1,0,2,0,2,0],["2025-12","ULP SENTANI",111,52,0,0,59,0,90,5,50,61,38,8],["2026-01","ULP ABEPURA",257,137,85,15,20,0,214,8,105,152,239,12],["2026-01","ULP ARSO",729,51,185,415,76,2,570,6,312,417,695,10],["2026-01","ULP GENYEM",409,131,136,92,50,0,161,23,168,241,383,28],["2026-01","ULP JAYAPURA",294,47,3,0,244,0,261,12,92,202,266,21],["2026-01","ULP SARMI",40,0,18,0,22,0,36,1,15,25,38,0],["2026-01","ULP SENTANI",60,31,11,0,15,3,43,5,30,30,15,9],["2026-02","ULP ABEPURA",421,223,125,49,23,1,329,26,167,253,378,39],["2026-02","ULP ARSO",363,49,276,4,32,2,306,1,145,217,333,26],["2026-02","ULP GENYEM",144,48,12,73,9,2,42,21,21,120,76,68],["2026-02","ULP JAYAPURA",85,9,2,0,73,1,75,0,27,57,73,8],["2026-02","ULP SARMI",139,0,134,0,5,0,33,2,72,66,135,9],["2026-02","ULP SENTANI",322,131,31,8,151,1,213,6,144,177,141,15],["2026-03","ULP ABEPURA",79,66,2,1,10,0,66,2,29,50,63,16],["2026-03","ULP ARSO",127,72,38,15,1,1,93,0,36,90,119,8],["2026-03","ULP GENYEM",30,13,2,14,1,0,6,9,4,26,15,16],["2026-03","ULP JAYAPURA",94,3,13,2,76,0,76,0,22,72,77,15],["2026-03","ULP SARMI",37,0,36,0,1,0,3,1,5,32,24,10],["2026-03","ULP SENTANI",171,39,23,46,63,0,128,2,72,99,52,5],["2026-04","ULP ABEPURA",69,30,26,1,12,0,44,4,9,60,35,29],["2026-04","ULP ARSO",14,7,6,0,0,1,10,0,9,5,12,1],["2026-04","ULP GENYEM",47,39,4,3,1,0,11,4,11,36,38,8],["2026-04","ULP JAYAPURA",77,3,9,0,64,1,64,0,31,46,67,6],["2026-04","ULP SARMI",275,11,236,0,27,1,107,7,110,165,247,15],["2026-04","ULP SENTANI",150,58,21,31,40,0,106,1,71,79,32,2],["2026-05","ULP ABEPURA",43,25,12,1,5,0,24,3,6,37,20,24],["2026-05","ULP ARSO",5,1,4,0,0,0,2,0,2,3,3,2],["2026-05","ULP GENYEM",3,3,0,0,0,0,1,0,1,2,1,2],["2026-05","ULP JAYAPURA",33,0,2,0,31,0,31,0,11,22,29,2],["2026-05","ULP SARMI",296,12,243,0,40,1,111,18,76,220,256,32],["2026-05","ULP SENTANI",130,83,15,8,24,0,86,2,79,51,53,3],["2026-06","ULP ABEPURA",54,20,22,12,0,0,29,3,18,36,30,24],["2026-06","ULP ARSO",107,75,31,1,0,0,102,0,53,54,107,0],["2026-06","ULP GENYEM",4,4,0,0,0,0,2,1,2,2,3,1],["2026-06","ULP JAYAPURA",118,19,29,2,67,1,68,2,25,93,58,49],["2026-06","ULP SARMI",144,19,117,0,8,0,53,3,39,105,108,8],["2026-06","ULP SENTANI",226,91,50,21,64,0,155,19,95,131,82,32],["2026-07","ULP ABEPURA",108,65,29,12,2,0,35,2,17,91,40,57],["2026-07","ULP ARSO",180,109,65,6,0,0,112,0,79,101,177,1],["2026-07","ULP GENYEM",21,15,1,5,0,0,1,2,4,17,13,7],["2026-07","ULP JAYAPURA",149,7,49,18,75,0,75,0,58,91,97,10],["2026-07","ULP SARMI",70,2,59,0,9,0,17,1,27,43,53,4],["2026-07","ULP SENTANI",107,23,24,18,42,0,66,10,36,71,55,13],["2026-07","ULP TIDAK DIISI",1,0,0,0,0,1,0,0,0,1,0,0],["2026-08","ULP ABEPURA",143,59,62,19,1,2,67,0,41,102,88,40],["2026-08","ULP ARSO",80,38,39,1,0,2,26,0,21,59,73,7],["2026-08","ULP GENYEM",16,12,0,4,0,0,1,1,6,10,14,2],["2026-08","ULP JAYAPURA",171,19,61,32,58,1,57,1,48,123,114,30],["2026-08","ULP SARMI",165,23,135,0,7,0,65,1,69,96,158,7],["2026-08","ULP SENTANI",254,32,36,89,95,2,139,2,79,175,237,11],["2026-09","ULP ABEPURA",121,47,50,21,0,3,67,0,43,78,95,18],["2026-09","ULP ARSO",107,84,23,0,0,0,26,0,80,27,105,2],["2026-09","ULP GENYEM",11,9,0,2,0,0,0,0,5,6,7,3],["2026-09","ULP JAYAPURA",88,28,36,13,11,0,11,0,30,58,68,6],["2026-09","ULP SARMI",27,5,15,0,6,1,13,0,14,13,24,2],["2026-09","ULP SENTANI",47,13,7,9,18,0,32,6,8,39,35,5],["2026-10","ULP ABEPURA",59,23,18,18,0,0,28,0,10,49,34,21],["2026-10","ULP ARSO",23,19,4,0,0,0,1,0,7,16,22,1],["2026-10","ULP GENYEM",2,2,0,0,0,0,0,0,0,2,0,0],["2026-10","ULP JAYAPURA",122,23,54,24,21,0,21,0,35,87,68,17],["2026-10","ULP SARMI",256,8,10,0,238,0,243,13,88,168,215,14],["2026-10","ULP SENTANI",42,10,13,7,12,0,25,6,14,28,27,6],["2026-11","ULP ABEPURA",24,1,10,10,3,0,0,0,3,21,11,3],["2026-11","ULP ARSO",34,28,6,0,0,0,0,0,14,20,32,2],["2026-11","ULP JAYAPURA",101,20,61,10,10,0,0,0,40,61,77,6],["2026-11","ULP SARMI",141,37,70,31,3,0,1,11,60,81,125,10],["2026-11","ULP SENTANI",46,12,16,9,9,0,10,0,25,21,44,0],["2026-12","ULP ABEPURA",27,5,4,18,0,0,0,0,3,24,17,2],["2026-12","ULP ARSO",19,11,8,0,0,0,0,0,3,16,19,0],["2026-12","ULP GENYEM",213,192,1,20,0,0,0,9,67,146,169,44],["2026-12","ULP JAYAPURA",56,11,34,9,2,0,0,0,16,40,48,5],["2026-12","ULP SARMI",38,0,35,1,0,2,0,0,13,25,37,0],["2026-12","ULP SENTANI",22,13,4,5,0,0,0,0,10,12,16,5]];
+ let inspectionData=[],inspectionFromSync=false,inspectionYear='',inspectionMonth='';
+ function syncDecodeInspection(rows){
+  const out=[],seen=new Set(),validUnits=[...dataset.units.slice(1),'ULP TIDAK DIISI'];
+  for(const r of syncReadTable(rows,inspectionFields)){
+   r.unit=r.unit.toUpperCase();
+   if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(r.periode)||!validUnits.includes(r.unit))throw Error('Periode atau unit inspeksi tidak valid.');
+   const key=r.periode+'|'+r.unit;
+   if(seen.has(key))throw Error('Duplikat rekap inspeksi: '+key);seen.add(key);
+   for(const k of inspectionFields.slice(2)){if(!/^\d+$/.test(r[k])||!Number.isSafeInteger(Number(r[k])))throw Error('Jumlah inspeksi harus bilangan cacah: '+k);r[k]=Number(r[k]);}
+   const total=r.jumlah_catatan;
+   if(r.urgensi_tinggi+r.urgensi_sedang+r.urgensi_rendah+r.sudah_dieksekusi+r.urgensi_lain_kosong!==total||inspectionFields.slice(3).some(k=>r[k]>total)||r.produktif+r.non_produktif>total)throw Error('Rekap inspeksi tidak konsisten: '+key);
+   out.push(r);
+  }
+  return out;
+ }
+ inspectionData=syncDecodeInspection([inspectionFields,...inspectionSeedRows]);
+ try{const saved=JSON.parse(localStorage.getItem(inspectionStore)||'null');if(Array.isArray(saved)&&saved.length){inspectionData=syncDecodeInspection([inspectionFields,...saved.map(r=>inspectionFields.map(k=>r[k]))]);inspectionFromSync=true}}catch{}
+ detailKinds.inspection={label:'Temuan Inspeksi JTM',sheet:'Inspeksi_Rekap'};
+ function inspectionScope(){
+  const years=[...new Set(inspectionData.map(r=>r.periode.slice(0,4)))].sort().reverse();
+  if(inspectionYear&&!years.includes(inspectionYear))inspectionYear='';
+  const base=inspectionData.filter(r=>(unit()===dataset.units[0]||r.unit===unit())&&(!inspectionYear||r.periode.startsWith(inspectionYear)));
+  const periods=[...new Set(base.map(r=>r.periode))].sort();
+  if(inspectionMonth&&!periods.includes(inspectionMonth))inspectionMonth='';
+  const rows=base.filter(r=>!inspectionMonth||r.periode===inspectionMonth);
+  return {years,base,periods,rows};
+ }
+ function renderInspection(){
+  const {years,base,periods,rows}=inspectionScope();
+  const sum=(items,k)=>items.reduce((n,r)=>n+r[k],0);
+  const total=sum(rows,'jumlah_catatan'),done=sum(rows,'sudah_dieksekusi'),rowDone=sum(rows,'row_selesai'),harDone=sum(rows,'har_selesai');
+  const pct=(n,d)=>d>0?fmt(n/d*100)+'%':'—';
+  const card=(name,value,note)=>'<section class="detail-totals"><h3>'+ehtml(name)+'</h3><strong style="font-size:clamp(22px,3vw,34px);color:var(--accent)">'+ehtml(value)+'</strong><p class="muted">'+ehtml(note)+'</p></section>';
+  const select=(attr,label,options,value,placeholder)=>'<label>'+ehtml(label)+'<select '+attr+'><option value="">'+ehtml(placeholder)+'</option>'+options.map(v=>'<option value="'+ehtml(v)+'" '+(v===value?'selected':'')+'>'+ehtml(v)+'</option>').join('')+'</select></label>';
+  const names=[...new Set(rows.map(r=>r.unit))].sort();
+  const urgency=[['Tinggi','urgensi_tinggi'],['Sedang','urgensi_sedang'],['Rendah','urgensi_rendah'],['Sudah dieksekusi','sudah_dieksekusi'],['Lain / kosong','urgensi_lain_kosong']];
+  const labels=['Periode','ULP','Catatan','Tinggi','Sedang','Rendah','Sudah dieksekusi','Urgensi lain / kosong','ROW selesai','HAR selesai','Produktif','Non produktif','Pohon ada','Temuan konstruksi'];
+  return '<h2>Temuan Inspeksi JTM · '+ehtml(unit())+'</h2><p class="muted">Rekap jumlah catatan inspeksi per bulan dan ULP. Pilih Unit pada filter utama; periode inspeksi terpisah dari periode KPI.</p><div class="detail-filters">'+select('data-inspection-year','Tahun',years,inspectionYear,'Semua tahun')+select('data-inspection-month','Bulan',periods,inspectionMonth,'Semua bulan')+'<span class="muted">'+(inspectionFromSync?'Data dari sinkronisasi Google Sheets':'Rekap awal dari Excel')+'</span></div>'+
+  '<div class="detail-grid">'+card('Jumlah catatan',fmt(total),'Bukan jumlah aset unik')+card('Sudah dieksekusi',fmt(done),pct(done,total)+' dari catatan (kolom Urgensi)')+card('ROW selesai',fmt(rowDone),pct(rowDone,total)+' dari catatan')+card('HAR selesai',fmt(harDone),pct(harDone,total)+' dari catatan')+'</div>'+
+  '<div class="detail-grid">'+metricBars('Tren jumlah catatan bulanan',periods.map(p=>[p,[sum(base.filter(r=>r.periode===p),'jumlah_catatan')]]),[['Catatan','#527795']])+metricBars('Jumlah catatan per ULP',names.map(n=>[n,[sum(rows.filter(r=>r.unit===n),'jumlah_catatan')]]),[['Catatan','#007b71']])+metricBars('Klasifikasi urgensi',urgency.map(([label,k])=>[label,[sum(rows,k)]]),[['Catatan','#527795']])+metricBars('Kategori catatan',[['Produktif',[sum(rows,'produktif')]],['Non produktif',[sum(rows,'non_produktif')]],['Lain / kosong',[total-sum(rows,'produktif')-sum(rows,'non_produktif')]]],[['Catatan','#007b71']])+'</div>'+
+  '<h3>Rekap per periode dan ULP</h3>'+detailTable(labels,rows.map(r=>inspectionFields.map((k,i)=>i<2?r[k]:fmt(r[k]))))+'<p class="muted">Sumber: Inspeksi_Rekap pada template update data. Status HAR, ROW dan urgensi dapat tumpang tindih; tidak dijumlah sebagai satu status. Rincian teknis, identitas dan koordinat tidak ditampilkan.</p>';
+ }
+ $('detailBody').addEventListener('change',e=>{
+  if(e.target.matches('[data-inspection-year]')){inspectionYear=e.target.value;inspectionMonth='';renderDetail();$('detailBody').querySelector('[data-inspection-year]')?.focus()}
+  else if(e.target.matches('[data-inspection-month]')){inspectionMonth=e.target.value;renderDetail();$('detailBody').querySelector('[data-inspection-month]')?.focus()}
+ });
 
 const syncConfigKey='up3-spreadsheet-config-v1',syncHistoryKey='up3-reliability-history-v1',syncHiKey='up3-health-index-v1';
 const syncHistoryFields=['periode','unit','basis','kode_penyebab','saidi','saifi','ens_mwh'];
@@ -1837,7 +1891,7 @@ function syncNormalize(kind,rows) {
  });
 }
 
-function syncDecode(kind,rows){rows=syncNormalize(kind,rows);if(kind==='performance')return decodeRows(rows);if(['fglog','fgmonthly'].includes(kind))return fgDecode(rows,kind);if(kind==='hi')return syncDecodeHi(rows);if(kind==='history')return syncDecodeHistory(rows);if(kind==='notes')return syncDecodeNotes(rows);if(kind==='scada')return syncDecodeScada(rows);return decodeDetail(rows,kind)}
+function syncDecode(kind,rows){rows=syncNormalize(kind,rows);if(kind==='performance')return decodeRows(rows);if(['fglog','fgmonthly'].includes(kind))return fgDecode(rows,kind);if(kind==='hi')return syncDecodeHi(rows);if(kind==='history')return syncDecodeHistory(rows);if(kind==='notes')return syncDecodeNotes(rows);if(kind==='scada')return syncDecodeScada(rows);if(kind==='inspection')return syncDecodeInspection(rows);return decodeDetail(rows,kind)}
 function syncHasData(rows){return rows.slice(1).some(r=>r.some(v=>String(v??'').trim()))}
 function syncCount(kind,data){return kind==='fglog'?Object.values(data).reduce((n,r)=>n+r.length,0):Array.isArray(data)?data.length:Object.keys(data).length}
 function syncSettings(){return {url:$('syncUrl').value.trim(),sheets:syncDefinitions.map(([kind,name])=>({kind,name:$('sync-name-'+kind).value.trim()||name,enabled:$('sync-use-'+kind).checked}))}}
@@ -1872,14 +1926,14 @@ async function syncReadSheet(settings,s){
   return {kind:s.kind,name:s.name,data,count,warning};
  };
  const known=syncDefinitions.findIndex(([k,n])=>s.kind===k&&s.name===n);
- const gids=[1082801697,1984533995,1598011031,2039293538,282999052,15541159,1479410644,1906041399,1959423542,282679793,2099494333,751168198,174391777,2147359339,1846392026];
+ const gids=[1082801697,1984533995,1598011031,2039293538,282999052,15541159,1479410644,1906041399,1959423542,282679793,2099494333,751168198,174391777,2147359339,1846392026,2026123001];
  const matched=known>=0&&await syncMatchesSource(url);
  if(matched)url.searchParams.set('gid',String(gids[known]));
  const primary=async()=>{
   const rows=await syncFetchCsv(url);
   return parse(rows);
  };
- if(!matched||!['performance','asset','fglog','yodaily','scada'].includes(s.kind))return primary();
+ if(!matched||!['performance','asset','fglog','yodaily','scada','inspection'].includes(s.kind))return primary();
  // Export preserves mixed cell types and rows hidden by filters. GViz is the fallback.
  const csv=new URL(url.origin+url.pathname.replace(/gviz\/tq$/,'export'));
  csv.searchParams.set('format','csv');
@@ -1936,12 +1990,12 @@ async function syncCheck(automatic=false){
 }
 
 function syncPrepare(staged){
- const next={kpi:{...overrides},detail:syncClone(detailOverrides),fg:syncClone(fgImported),history:syncClone(reliabilityHistory),hi:syncClone(hiWorkbook),hiDates:{...(globalThis.up3HiDates||{})},notes:syncClone(notes),scada:syncClone(scadaData),scadaUpdated:false};
- for(const {kind,data} of staged){if(kind==='performance')Object.assign(next.kpi,data);else if(kind==='fglog')Object.assign(next.fg.logs,data);else if(kind==='fgmonthly')Object.assign(next.fg.monthly,data);else if(kind==='notes')Object.assign(next.notes,data);else if(kind==='scada'){next.scada=data;next.scadaUpdated=true}else if(kind==='hi')for(const r of data){next.hi[r.tahun]??={};next.hi[r.tahun][r.ulp+'|'+r.penyulang]=r.jumlah_trip;next.hiDates[r.tahun]=r.tanggal_rekap}else if(kind==='history')for(const r of data){const y=Number(r.periode.slice(0,4)),m=Number(r.periode.slice(5));if(r.kode_penyebab==='TOTAL'){if(y===2026)next.history.totals26[m]=r.values;else next.history.ens25[m]=r.values[2];}else{next.history.data[r.unit]??={};next.history.data[r.unit][y]??={};next.history.data[r.unit][y][m]??={};next.history.data[r.unit][y][m][r.kode_penyebab]=r.values;}}else Object.assign(next.detail[kind],data)}return next;
+ const next={kpi:{...overrides},detail:syncClone(detailOverrides),fg:syncClone(fgImported),history:syncClone(reliabilityHistory),hi:syncClone(hiWorkbook),hiDates:{...(globalThis.up3HiDates||{})},notes:syncClone(notes),scada:syncClone(scadaData),scadaUpdated:false,inspection:syncClone(inspectionData),inspectionUpdated:false};
+ for(const {kind,data} of staged){if(kind==='performance')Object.assign(next.kpi,data);else if(kind==='fglog')Object.assign(next.fg.logs,data);else if(kind==='fgmonthly')Object.assign(next.fg.monthly,data);else if(kind==='notes')Object.assign(next.notes,data);else if(kind==='scada'){next.scada=data;next.scadaUpdated=true}else if(kind==='inspection'){next.inspection=data;next.inspectionUpdated=true}else if(kind==='hi')for(const r of data){next.hi[r.tahun]??={};next.hi[r.tahun][r.ulp+'|'+r.penyulang]=r.jumlah_trip;next.hiDates[r.tahun]=r.tanggal_rekap}else if(kind==='history')for(const r of data){const y=Number(r.periode.slice(0,4)),m=Number(r.periode.slice(5));if(r.kode_penyebab==='TOTAL'){if(y===2026)next.history.totals26[m]=r.values;else next.history.ens25[m]=r.values[2];}else{next.history.data[r.unit]??={};next.history.data[r.unit][y]??={};next.history.data[r.unit][y][m]??={};next.history.data[r.unit][y][m][r.kode_penyebab]=r.values;}}else Object.assign(next.detail[kind],data)}return next;
 }
 function syncPersist(next,config,msg){
- const writes=[[syncActiveKey,config],[syncConfigKey,config],[syncActiveKey+'-stamp',msg],[storageKey,next.kpi],[detailStorage,next.detail],[fgStorage,next.fg],[syncHistoryKey,next.history],[syncHiKey,{data:next.hi,dates:next.hiDates}],[noteStorage,next.notes],...(next.scadaUpdated?[[scadaStore,next.scada]]:[])],old=writes.map(([k])=>[k,localStorage.getItem(k)]);try{for(const [k,v] of writes)localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){for(const [k,v] of old)try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}throw Error('Penyimpanan browser gagal; perubahan dibatalkan.')}
- Object.assign(overrides,next.kpi);detailOverrides=next.detail;fgImported=next.fg;Object.assign(reliabilityHistory,next.history);for(const y of ['2025','2026'])hiWorkbook[y]=next.hi[y];globalThis.up3HiDates=next.hiDates;notes=next.notes;if(next.scadaUpdated){scadaData=next.scada;scadaFromSync=true;}
+ const writes=[[syncActiveKey,config],[syncConfigKey,config],[syncActiveKey+'-stamp',msg],[storageKey,next.kpi],[detailStorage,next.detail],[fgStorage,next.fg],[syncHistoryKey,next.history],[syncHiKey,{data:next.hi,dates:next.hiDates}],[noteStorage,next.notes],...(next.scadaUpdated?[[scadaStore,next.scada]]:[]),...(next.inspectionUpdated?[[inspectionStore,next.inspection]]:[])],old=writes.map(([k])=>[k,localStorage.getItem(k)]);try{for(const [k,v] of writes)localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))}catch(e){for(const [k,v] of old)try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}throw Error('Penyimpanan browser gagal; perubahan dibatalkan.')}
+ Object.assign(overrides,next.kpi);detailOverrides=next.detail;fgImported=next.fg;Object.assign(reliabilityHistory,next.history);for(const y of ['2025','2026'])hiWorkbook[y]=next.hi[y];globalThis.up3HiDates=next.hiDates;notes=next.notes;if(next.scadaUpdated){scadaData=next.scada;scadaFromSync=true;}if(next.inspectionUpdated){inspectionData=next.inspection;inspectionFromSync=true;}
 }
 $('syncOpen').onclick=()=>{$('importDialog').close();$('syncDialog').showModal()};
 $('syncClose').onclick=()=>{if(!syncBusy)$('syncDialog').close()};
@@ -2001,6 +2055,7 @@ function syncRefresh(){
   }
   if(syncActive){
    if(!syncActive.sheets.some(s=>s.kind==='scada'))syncActive.sheets.push({kind:'scada',name:'SCADA_Rekap',enabled:true});
+    if(!syncActive.sheets.some(s=>s.kind==='inspection'))syncActive.sheets.push({kind:'inspection',name:'Inspeksi_Rekap',enabled:true});
    $('syncUrl').value=syncActive.url;
    for(const entry of syncActive.sheets){
     $('sync-name-'+entry.kind).value=entry.name;
